@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cozy Christmas Mini Word Search</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Fonts: Fraunces (Festive Display Serif) & Plus Jakarta Sans (Clean UI) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['Fraunces', 'Georgia', 'serif'],
+                        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        evergreen: {
+                            800: '#1B4332',
+                            900: '#112A1F',
+                        },
+                        berry: {
+                            600: '#B91C1C',
+                            700: '#991B1B',
+                        },
+                        gold: {
+                            400: '#FBBF24',
+                            500: '#D97706',
+                            600: '#B45309',
+                        },
+                        cream: {
+                            50: '#FDFBF7',
+                            100: '#F7F2E7',
+                            200: '#EDE4D3',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom styles for interactive grid, snow animation, and print layout */
+        body {
+            background-color: #112A1F;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(27, 67, 50, 0.9) 0%, transparent 50%),
+                radial-gradient(circle at 85% 85%, rgba(153, 27, 27, 0.25) 0%, transparent 50%);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Subtle Ambient Falling Snow Canvas */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Grid Cell Styling & Touch Optimization */
+        .grid-board {
+            touch-action: none; /* Prevents scrolling while dragging across letters on mobile */
+        }
+
+        .letter-cell {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+            aspect-ratio: 1 / 1;
+        }
+
+        .letter-cell:hover {
+            transform: scale(1.06);
+        }
+
+        /* Currently dragging highlight */
+        .cell-selecting {
+            background-color: #FBBF24 !important;
+            color: #112A1F !important;
+            transform: scale(1.1) !important;
+            box-shadow: 0 4px 12px rgba(251, 191, 36, 0.45);
+            z-index: 10;
+            border-color: #D97706 !important;
+        }
+
+        /* Tap-to-select start anchor */
+        .cell-anchor {
+            background-color: #FDE68A !important;
+            color: #112A1F !important;
+            box-shadow: 0 0 0 3px #D97706;
+            transform: scale(1.08);
+            z-index: 10;
+        }
+
+        /* Hint pulse animation */
+        @keyframes hintPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.7); }
+            50% { transform: scale(1.16); box-shadow: 0 0 0 10px rgba(217, 119, 6, 0); background-color: #FEF3C7; border-color: #D97706; }
+        }
+
+        .cell-hint {
+            animation: hintPulse 0.85s ease-in-out 3;
+            z-index: 15;
+        }
+
+        /* Found word celebration pop */
+        @keyframes foundPop {
+            0% { transform: scale(0.92); }
+            50% { transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+
+        .cell-found-pop {
+            animation: foundPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Festive Striped Card Top Border */
+        .candy-cane-border {
+            background: repeating-linear-gradient(
+                -45deg,
+                #B91C1C,
+                #B91C1C 12px,
+                #FDFBF7 12px,
+                #FDFBF7 24px,
+                #1B4332 24px,
+                #1B4332 36px,
+                #FDFBF7 36px,
+                #FDFBF7 48px
+            );
+        }
+
+        /* Print-Friendly Overrides */
+        @media print {
+            body {
+                background: #FFFFFF !important;
+                color: #000000 !important;
+            }
+            #snow-canvas, #confetti-canvas, .no-print {
+                display: none !important;
+            }
+            .main-card {
+                box-shadow: none !important;
+                border: 2px solid #1B4332 !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                background: #FFFFFF !important;
+            }
+            .letter-cell {
+                border: 1px solid #CBD5E1 !important;
+                background: #FFFFFF !important;
+                color: #0F172A !important;
+                box-shadow: none !important;
+            }
+            .word-pill {
+                border: 1.5px solid #1B4332 !important;
+                background: #FFFFFF !important;
+                color: #0F172A !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 text-slate-800 relative overflow-x-hidden">
+
+    <!-- Ambient Falling Snow -->
+    <canvas id="snow-canvas"></canvas>
+    <!-- Victory Confetti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Main Holiday Puzzle Card -->
+    <main class="main-card relative z-10 w-full max-w-2xl bg-cream-50 rounded-3xl shadow-2xl border border-cream-200 overflow-hidden">
+        
+        <!-- Festive Candy-Cane / Evergreen Ribbon Top Accent -->
+        <div class="h-2.5 w-full candy-cane-border"></div>
+
+        <div class="p-5 sm:p-8">
+            <!-- Header Section -->
+            <header class="text-center mb-6">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-evergreen-800/10 text-evergreen-800 text-xs font-bold uppercase tracking-wider mb-2">
+                    <!-- Holly SVG Icon -->
+                    <svg class="w-4 h-4 text-berry-600" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-3.5 3.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm7 0c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"/>
+                        <path class="text-evergreen-800" fill="currentColor" d="M17.5 4.5c-1.8 0-3.4.9-4.5 2.2-1.1-1.3-2.7-2.2-4.5-2.2-2.5 0-4.5 1.8-4.5 4 0 1.4.8 2.6 2 3.3-.6.8-1 1.8-1 2.9 0 2.5 2.2 4.5 5 4.5 1.1 0 2.1-.3 3-.9.9.6 1.9.9 3 .9 2.8 0 5-2 5-4.5 0-1.1-.4-2.1-1-2.9 1.2-.7 2-1.9 2-3.3 0-2.2-2-4-4.5-4zm0 6.5c-.8 0-1.5-.7-1.5-1.5S16.7 8 17.5 8s1.5.7 1.5 1.5-.7 1.5-1.5 1.5z"/>
+                    </svg>
+                    <span>Holiday Mini Puzzle</span>
+                </div>
+
+                <h1 class="font-serif text-3xl sm:text-4xl font-bold text-evergreen-900 tracking-tight">
+                    Christmas Word Search
+                </h1>
+                <p class="text-sm sm:text-base text-slate-600 mt-1">
+                    Find the <span class="font-bold text-berry-700">4 hidden holiday words</span> horizontally, vertically, or diagonally.
+                </p>
+            </header>
+
+            <!-- Status & Victory Banner (Dynamic) -->
+            <div id="status-banner" class="mb-5 transition-all duration-300">
+                <!-- Default Progress Bar -->
+                <div id="progress-container" class="bg-cream-100 border border-cream-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-berry-600 text-white font-bold text-sm shadow-sm" id="found-badge">
+                            0/4
+                        </span>
+                        <span id="status-text" class="text-sm font-semibold text-evergreen-900">
+                            Drag across letters or tap start &amp; end letters
+                        </span>
+                    </div>
+                    <button onclick="window.print()" title="Print Puzzle" class="no-print hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-evergreen-800 px-2.5 py-1.5 rounded-lg hover:bg-cream-200/60 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                        </svg>
+                        Print
+                    </button>
+                </div>
+
+                <!-- Celebratory Victory Banner (Hidden until 4/4 found) -->
+                <div id="victory-banner" class="hidden bg-gradient-to-r from-evergreen-800 via-evergreen-900 to-evergreen-800 text-cream-50 rounded-2xl p-4 sm:p-5 shadow-lg border border-gold-400/50 text-center">
+                    <div class="flex items-center justify-center gap-2 text-gold-400 font-serif text-xl sm:text-2xl font-bold mb-1">
+                        <span>🎄</span>
+                        <span>Merry &amp; Bright! Puzzle Solved!</span>
+                        <span>✨</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-cream-200 mb-3">
+                        You discovered all 4 festive words! Ready for another cozy round?
+                    </p>
+                    <button id="play-again-btn" class="inline-flex items-center gap-2 bg-gold-400 hover:bg-gold-500 text-evergreen-900 font-bold text-sm px-5 py-2.5 rounded-xl shadow-md transition transform active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        Play Another Puzzle
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Interactive Content: Grid + Word List -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                
+                <!-- 8x8 Word Search Grid -->
+                <div class="md:col-span-7 flex justify-center">
+                    <div class="w-full max-w-[360px] bg-cream-100 p-3 sm:p-3.5 rounded-2xl border-2 border-evergreen-800/15 shadow-inner">
+                        <div id="word-grid" class="grid-board grid grid-cols-8 gap-1.5 sm:gap-2" role="grid" aria-label="Christmas Word Search Grid">
+                            <!-- Cells injected dynamically by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Target Words & Action Controls -->
+                <div class="md:col-span-5 flex flex-col justify-between h-full space-y-5">
+                    
+                    <!-- 4 Target Words Card -->
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-cream-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-cream-200">
+                            <h2 class="font-serif text-lg font-bold text-evergreen-900 flex items-center gap-2">
+                                <span class="text-berry-600">★</span> Words to Find
+                            </h2>
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">4 Words</span>
+                        </div>
+                        
+                        <ul id="word-list" class="grid grid-cols-2 md:grid-cols-1 gap-2.5">
+                            <!-- Word items injected dynamically by JS -->
+                        </ul>
+                    </div>
+
+                    <!-- Helpful Controls -->
+                    <div class="no-print flex flex-col sm:flex-row md:flex-col gap-2.5">
+                        <button id="new-puzzle-btn" class="w-full inline-flex items-center justify-center gap-2 bg-berry-600 hover:bg-berry-700 text-white font-bold text-sm py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition transform active:scale-95 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            New Puzzle
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button id="hint-btn" class="inline-flex items-center justify-center gap-1.5 bg-cream-100 hover:bg-gold-400/25 text-evergreen-900 border border-cream-200 hover:border-gold-500/50 font-bold text-sm py-2.5 px-3 rounded-xl transition transform active:scale-95 cursor-pointer">
+                                <svg class="w-4 h-4 text-gold-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                                </svg>
+                                Hint
+                            </button>
+
+                            <button id="sound-toggle-btn" class="inline-flex items-center justify-center gap-1.5 bg-cream-100 hover:bg-cream-200/70 text-slate-700 border border-cream-200 font-semibold text-sm py-2.5 px-3 rounded-xl transition cursor-pointer" title="Toggle Festive Chimes">
+                                <span id="sound-icon">🔔</span>
+                                <span id="sound-label">Chimes On</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Subtle Footer Note -->
+            <footer class="mt-6 pt-4 border-t border-cream-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <span>Tip: Works with drag-and-drop or two-tap selection</span>
+                <span class="font-serif italic text-evergreen-800">Season’s Greetings &amp; Happy Puzzling</span>
+            </footer>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Curated Christmas Word Bank (3 to 7 letters so they fit comfortably in an 8x8 mini grid)
+         */
+        const CHRISTMAS_WORD_BANK = [
+            { word: 'SNOW', emoji: '❄️' },
+            { word: 'GIFT', emoji: '🎁' },
+            { word: 'TREE', emoji: '🎄' },
+            { word: 'STAR', emoji: '⭐' },
+            { word: 'BELLS', emoji: '🔔' },
+            { word: 'HOLLY', emoji: '🌿' },
+            { word: 'SLEIGH', emoji: '🛷' },
+            { word: 'ELF', emoji: '🧝' },
+            { word: 'SANTA', emoji: '🎅' },
+            { word: 'COCOA', emoji: '☕' },
+            { word: 'CAROL', emoji: '🎶' },
+            { word: 'MERRY', emoji: '✨' },
+            { word: 'WREATH', emoji: '🎀' },
+            { word: 'ANGEL', emoji: '👼' },
+            { word: 'CANDLE', emoji: '🕯️' },
+            { word: 'FROST', emoji: '🧊' },
+            { word: 'JOLLY', emoji: '🥳' },
+            { word: 'NOEL', emoji: '🕊️' },
+            { word: 'TINSEL', emoji: '🎊' },
+            { word: 'COOKIE', emoji: '🍪' },
+            { word: 'MITTEN', emoji: '🧤' },
+            { word: 'WINTER', emoji: '🧣' },
+            { word: 'LIGHTS', emoji: '💡' },
+            { word: 'CHIMNEY', emoji: '🏠' }
+        ];
+
+        /**
+         * Festive Color Palettes for Found Words (Pill + Grid Cell colors)
+         */
+        const FOUND_STYLES = [
+            {
+                name: 'berry',
+                cellBg: 'bg-berry-600',
+                cellText: 'text-white',
+                cellBorder: 'border-berry-700',
+                pillBg: 'bg-berry-600/10',
+                pillBorder: 'border-berry-600/40',
+                pillText: 'text-berry-700',
+                badgeBg: 'bg-berry-600'
+            },
+            {
+                name: 'evergreen',
+                cellBg: 'bg-evergreen-800',
+                cellText: 'text-white',
+                cellBorder: 'border-evergreen-900',
+                pillBg: 'bg-evergreen-800/10',
+                pillBorder: 'border-evergreen-800/40',
+                pillText: 'text-evergreen-900',
+                badgeBg: 'bg-evergreen-800'
+            },
+            {
+                name: 'gold',
+                cellBg: 'bg-amber-500',
+                cellText: 'text-evergreen-900',
+                cellBorder: 'border-amber-600',
+                pillBg: 'bg-amber-500/15',
+                pillBorder: 'border-amber-500/50',
+                pillText: 'text-amber-800',
+                badgeBg: 'bg-amber-500'
+            },
+            {
+                name: 'cranberry-plum',
+                cellBg: 'bg-rose-800',
+                cellText: 'text-white',
+                cellBorder: 'border-rose-900',
+                pillBg: 'bg-rose-800/10',
+                pillBorder: 'border-rose-800/40',
+                pillText: 'text-rose-900',
+                badgeBg: 'bg-rose-800'
+            }
+        ];
+
+        // Grid Configuration
+        const GRID_SIZE = 8;
+        const WORDS_PER_PUZZLE = 4;
+
+        // 8 Directions: Horizontal, Vertical, and Diagonal (Forward & Backward for fun variety, prioritizing readable orientations)
+        const DIRECTIONS = [
+            { dr: 0, dc: 1 },   // Right
+            { dr: 1, dc: 0 },   // Down
+            { dr: 1, dc: 1 },   // Diagonal Down-Right
+            { dr: -1, dc: 1 },  // Diagonal Up-Right
+            { dr: 0, dc: -1 },  // Left
+            { dr: -1, dc: 0 },  // Up
+            { dr: 1, dc: -1 },  // Diagonal Down-Left
+            { dr: -1, dc: -1 }  // Diagonal Up-Left
+        ];
+
+        // Application State
+        let grid = [];
+        let placedWords = []; // { word, emoji, cells: [{r, c}], found: boolean, styleIndex: number }
+        let isDragging = false;
+        let dragStart = null; // { r, c }
+        let currentSelection = []; // [{ r, c }]
+        let tapAnchor = null; // { r, c } for tap-start, tap-end accessibility
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        // DOM Elements
+        const gridEl = document.getElementById('word-grid');
+        const wordListEl = document.getElementById('word-list');
+        const foundBadgeEl = document.getElementById('found-badge');
+        const statusTextEl = document.getElementById('status-text');
+        const progressContainerEl = document.getElementById('progress-container');
+        const victoryBannerEl = document.getElementById('victory-banner');
+        const newPuzzleBtn = document.getElementById('new-puzzle-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const hintBtn = document.getElementById('hint-btn');
+        const soundToggleBtn = document.getElementById('sound-toggle-btn');
+
+        /**
+         * Web Audio API Synthesizer for subtle cozy holiday chimes (no external audio URLs needed)
+         */
+        function playChime(type = 'select') {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'tick') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, now); // D5
+                    gain.gain.setValueAtTime(0.03, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'found') {
+                    // Warm festive major triad arpeggio (C5 - E5 - G5)
+                    const notes = [523.25, 659.25, 783.99];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.07);
+                        g.gain.setValueAtTime(0.08, now + idx * 0.07);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + idx * 0.07);
+                        o.stop(now + idx * 0.07 + 0.35);
+                    });
+                } else if (type === 'victory') {
+                    // Jingle-inspired celebratory chime (E5 - E5 - E5 - G5 - C6)
+                    const melody = [
+                        { f: 659.25, t: 0, d: 0.14 },
+                        { f: 659.25, t: 0.16, d: 0.14 },
+                        { f: 659.25, t: 0.32, d: 0.22 },
+                        { f: 783.99, t: 0.56, d: 0.18 },
+                        { f: 1046.50, t: 0.76, d: 0.5 }
+                    ];
+                    melody.forEach(note => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(note.f, now + note.t);
+                        g.gain.setValueAtTime(0.09, now + note.t);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + note.t + note.d);
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.start(now + note.t);
+                        o.stop(now + note.t + note.d);
+                    });
+                }
+            } catch (e) {
+                // Gracefully ignore audio errors on restricted browsers
+            }
+        }
+
+        /**
+         * Shuffle helper (Fisher-Yates)
+         */
+        function shuffle(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        /**
+         * Generates a fresh 8x8 Word Search Grid containing 4 random Christmas words
+         */
+        function generatePuzzle() {
+            let success = false;
+            let attempts = 0;
+
+            while (!success && attempts < 50) {
+                attempts++;
+                grid = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(''));
+                placedWords = [];
+
+                // Pick 4 random words from the holiday bank, sorted longest-first for cleaner placement
+                const selectedCandidates = shuffle(CHRISTMAS_WORD_BANK)
+                    .slice(0, WORDS_PER_PUZZLE)
+                    .sort((a, b) => b.word.length - a.word.length);
+
+                let allPlaced = true;
+
+                selectedCandidates.forEach((item, index) => {
+                    const placed = tryPlaceWord(item.word);
+                    if (placed) {
+                        placedWords.push({
+                            word: item.word,
+                            emoji: item.emoji,
+                            cells: placed,
+                            found: false,
+                            styleIndex: index % FOUND_STYLES.length
+                        });
+                    } else {
+                        allPlaced = false;
+                    }
+                });
+
+                if (allPlaced) {
+                    success = true;
+                }
+            }
+
+            // Fill remaining empty spaces with festive-weighted random uppercase letters
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    if (grid[r][c] === '') {
+                        grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+                    }
+                }
+            }
+
+            // Sort placedWords alphabetically or by original selection for clean display
+            placedWords.sort((a, b) => a.word.localeCompare(b.word));
+            // Re-assign distinct style indices after sorting
+            placedWords.forEach((pw, idx) => pw.styleIndex = idx % FOUND_STYLES.length);
+
+            // Reset interaction states
+            isDragging = false;
+            dragStart = null;
+            currentSelection = [];
+            tapAnchor = null;
+
+            renderGrid();
+            renderWordList();
+            updateProgressUI();
+        }
+
+        /**
+         * Attempts to place a single word on the grid in a valid straight line
+         */
+        function tryPlaceWord(word) {
+            // Bias slightly toward readable directions (left-to-right, top-to-bottom, diagonals) while keeping variety
+            const weightedDirs = shuffle([
+                DIRECTIONS[0], DIRECTIONS[0], // Right
+                DIRECTIONS[1], DIRECTIONS[1], // Down
+                DIRECTIONS[2], DIRECTIONS[2], // Down-Right
+                DIRECTIONS[3],                // Up-Right
+                DIRECTIONS[4],                // Left
+                DIRECTIONS[5],                // Up
+                DIRECTIONS[6],                // Down-Left
+                DIRECTIONS[7]                 // Up-Left
+            ]);
+
+            const positions = [];
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    positions.push({ r, c });
+                }
+            }
+            const shuffledPositions = shuffle(positions);
+
+            for (const { r, c } of shuffledPositions) {
+                for (const { dr, dc } of weightedDirs) {
+                    if (canPlaceAt(word, r, c, dr, dc)) {
+                        const cells = [];
+                        for (let i = 0; i < word.length; i++) {
+                            const nr = r + i * dr;
+                            const nc = c + i * dc;
+                            grid[nr][nc] = word[i];
+                            cells.push({ r: nr, c: nc });
+                        }
+                        return cells;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Checks bounds and letter collisions for word placement
+         */
+        function canPlaceAt(word, startR, startC, dr, dc) {
+            for (let i = 0; i < word.length; i++) {
+                const r = startR + i * dr;
+                const c = startC + i * dc;
+                if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) {
+                    return false;
+                }
+                const existing = grid[r][c];
+                if (existing !== '' && existing !== word[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Renders the 8x8 letter cells into the DOM
+         */
+        function renderGrid() {
+            gridEl.innerHTML = '';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('button');
+                    cell.type = 'button';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    cell.textContent = grid[r][c];
+                    cell.setAttribute('aria-label', `Row ${r + 1}, Column ${c + 1}, Letter ${grid[r][c]}`);
+                    
+                    cell.className = [
+                        'letter-cell',
+                        'w-full',
+                        'rounded-xl',
+                        'bg-white',
+                        'border',
+                        'border-cream-200',
+                        'shadow-sm',
+                        'font-sans',
+                        'font-extrabold',
+                        'text-base',
+                        'sm:text-lg',
+                        'text-evergreen-900',
+                        'flex',
+                        'items-center',
+                        'justify-center',
+                        'cursor-pointer',
+                        'focus:outline-none'
+                    ].join(' ');
+
+                    gridEl.appendChild(cell);
+                }
+            }
+            applyCellHighlights();
+        }
+
+        /**
+         * Renders the 4 target words list
+         */
+        function renderWordList() {
+            wordListEl.innerHTML = '';
+            placedWords.forEach((item) => {
+                const style = FOUND_STYLES[item.styleIndex];
+                const li = document.createElement('li');
+                
+                if (item.found) {
+                    li.className = `word-pill flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${style.pillBg} ${style.pillBorder} ${style.pillText} transition-all duration-300`;
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">${item.emoji}</span>
+                            <span class="font-bold tracking-wider line-through opacity-85">${item.word}</span>
+                        </div>
+                        <span class="inline-flex items-center justify-center w-5 h-5 rounded-full ${style.badgeBg} text-white text-xs font-bold shadow-xs">
+                            ✓
+                        </span>
+                    `;
+                } else {
+                    li.className = 'word-pill flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-cream-200 bg-cream-50/70 text-evergreen-900 transition-all duration-300';
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">${item.emoji}</span>
+                            <span class="font-bold tracking-wider">${item.word}</span>
+                        </div>
+                        <span class="w-4 h-4 rounded-full border-2 border-cream-200"></span>
+                    `;
+                }
+
+                wordListEl.appendChild(li);
+            });
+        }
+
+        /**
+         * Updates visual classes for found words, active drag selection, and tap anchors
+         */
+        function applyCellHighlights(newlyFoundCells = []) {
+            const cells = gridEl.querySelectorAll('.letter-cell');
+            
+            // Build lookup maps
+            const foundMap = new Map();
+            placedWords.forEach((pw) => {
+                if (pw.found) {
+                    pw.cells.forEach(({ r, c }) => {
+                        foundMap.set(`${r},${c}`, FOUND_STYLES[pw.styleIndex]);
+                    });
+                }
+            });
+
+            const selectingSet = new Set(currentSelection.map(pos => `${pos.r},${pos.c}`));
+            const newlyFoundSet = new Set(newlyFoundCells.map(pos => `${pos.r},${pos.c}`));
+
+            cells.forEach((cell) => {
+                const r = parseInt(cell.dataset.r, 10);
+                const c = parseInt(cell.dataset.c, 10);
+                const key = `${r},${c}`;
+
+                // Reset dynamic classes
+                cell.classList.remove(
+                    'cell-selecting', 'cell-anchor', 'cell-found-pop',
+                    'bg-white', 'text-evergreen-900', 'border-cream-200',
+                    'bg-berry-600', 'border-berry-700',
+                    'bg-evergreen-800', 'border-evergreen-900',
+                    'bg-amber-500', 'border-amber-600',
+                    'bg-rose-800', 'border-rose-900',
+                    'text-white'
+                );
+
+                const foundStyle = foundMap.get(key);
+                if (foundStyle) {
+                    cell.classList.add(foundStyle.cellBg, foundStyle.cellText, foundStyle.cellBorder);
+                } else {
+                    cell.classList.add('bg-white', 'text-evergreen-900', 'border-cream-200');
+                }
+
+                if (selectingSet.has(key)) {
+                    cell.classList.add('cell-selecting');
+                } else if (tapAnchor && tapAnchor.r === r && tapAnchor.c === c) {
+                    cell.classList.add('cell-anchor');
+                }
+
+                if (newlyFoundSet.has(key)) {
+                    cell.classList.add('cell-found-pop');
+                }
+            });
+        }
+
+        /**
+         * Computes straight horizontal, vertical, or 45-degree diagonal path between two cells
+         */
+        function getLineCells(start, end) {
+            if (!start || !end) return [];
+            const dr = end.r - start.r;
+            const dc = end.c - start.c;
+
+            // Must be horizontal (dr === 0), vertical (dc === 0), or exact diagonal (|dr| === |dc|)
+            if (dr !== 0 && dc !== 0 && Math.abs(dr) !== Math.abs(dc)) {
+                return [start];
+            }
+
+            const steps = Math.max(Math.abs(dr), Math.abs(dc));
+            const stepR = dr === 0 ? 0 : dr / steps;
+            const stepC = dc === 0 ? 0 : dc / steps;
+
+            const path = [];
+            for (let i = 0; i <= steps; i++) {
+                path.push({
+                    r: start.r + i * stepR,
+                    c: start.c + i * stepC
+                });
+            }
+            return path;
+        }
+
+        /**
+         * Validates if the selected path matches any unfound Christmas word (forward or backward)
+         */
+        function checkSelection(selection) {
+            if (selection.length < 2) return false;
+
+            const forwardWord = selection.map(pos => grid[pos.r][pos.c]).join('');
+            const backwardWord = forwardWord.split('').reverse().join('');
+
+            let matchedObj = null;
+
+            for (const item of placedWords) {
+                if (!item.found && (item.word === forwardWord || item.word === backwardWord)) {
+                    item.found = true;
+                    matchedObj = item;
+                    break;
+                }
+            }
+
+            if (matchedObj) {
+                tapAnchor = null;
+                currentSelection = [];
+                renderWordList();
+                applyCellHighlights(matchedObj.cells);
+                updateProgressUI(matchedObj);
+
+                const foundCount = placedWords.filter(w => w.found).length;
+                if (foundCount === WORDS_PER_PUZZLE) {
+                    playChime('victory');
+                    triggerConfetti();
+                } else {
+                    playChime('found');
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Updates the top progress badge, feedback message, and victory state
+         */
+        function updateProgressUI(lastFoundWord = null) {
+            const foundCount = placedWords.filter(w => w.found).length;
+            foundBadgeEl.textContent = `${foundCount}/${WORDS_PER_PUZZLE}`;
+
+            if (foundCount === WORDS_PER_PUZZLE) {
+                progressContainerEl.classList.add('hidden');
+                victoryBannerEl.classList.remove('hidden');
+            } else {
+                progressContainerEl.classList.remove('hidden');
+                victoryBannerEl.classList.add('hidden');
+
+                if (lastFoundWord) {
+                    statusTextEl.innerHTML = `Found <span class="text-berry-700 font-bold">${lastFoundWord.emoji} ${lastFoundWord.word}</span>! ${WORDS_PER_PUZZLE - foundCount} left to go.`;
+                } else {
+                    statusTextEl.textContent = 'Drag across letters or tap start & end letters';
+                }
+            }
+        }
+
+        /**
+         * Helper to retrieve cell coordinates from pointer/touch screen coordinates
+         */
+        function getCellFromPoint(clientX, clientY) {
+            const target = document.elementFromPoint(clientX, clientY);
+            if (!target) return null;
+            const cell = target.closest('.letter-cell');
+            if (!cell) return null;
+            return {
+                r: parseInt(cell.dataset.r, 10),
+                c: parseInt(cell.dataset.c, 10)
+            };
+        }
+
+        /**
+         * Unified Pointer Event Handlers (Supports Mouse Drag, Touch Drag, AND Two-Tap Selection)
+         */
+        let pointerDownPos = null;
+        let hasDraggedAcrossCells = false;
+
+        gridEl.addEventListener('pointerdown', (e) => {
+            const cellPos = getCellFromPoint(e.clientX, e.clientY);
+            if (!cellPos) return;
+
+            e.preventDefault();
+            isDragging = true;
+            hasDraggedAcrossCells = false;
+            dragStart = cellPos;
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+            currentSelection = [cellPos];
+            applyCellHighlights();
+            playChime('tick');
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!isDragging || !dragStart) return;
+
+            const cellPos = getCellFromPoint(e.clientX, e.clientY);
+            if (!cellPos) return;
+
+            if (cellPos.r !== dragStart.r || cellPos.c !== dragStart.c) {
+                hasDraggedAcrossCells = true;
+                tapAnchor = null; // Clear any previous tap anchor when dragging
+            }
+
+            const newPath = getLineCells(dragStart, cellPos);
+            if (newPath.length !== currentSelection.length ||
+                newPath[newPath.length - 1].r !== currentSelection[currentSelection.length - 1].r ||
+                newPath[newPath.length - 1].c !== currentSelection[currentSelection.length - 1].c) {
+                currentSelection = newPath;
+                applyCellHighlights();
+                if (newPath.length > 1) {
+                    playChime('tick');
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+
+            if (hasDraggedAcrossCells && currentSelection.length > 1) {
+                // Completed a drag gesture
+                checkSelection(currentSelection);
+                currentSelection = [];
+                dragStart = null;
+                applyCellHighlights();
+            } else if (dragStart) {
+                // User performed a single tap/click (Support Two-Tap Selection!)
+                if (!tapAnchor) {
+                    tapAnchor = dragStart;
+                    statusTextEl.textContent = `Selected "${grid[tapAnchor.r][tapAnchor.c]}" — now tap the last letter of the word`;
+                } else if (tapAnchor.r === dragStart.r && tapAnchor.c === dragStart.c) {
+                    // Tapped same cell twice -> deselect
+                    tapAnchor = null;
+                    statusTextEl.textContent = 'Selection cleared. Drag or tap a starting letter.';
+                } else {
+                    // Second tap -> test straight line from tapAnchor to dragStart
+                    const line = getLineCells(tapAnchor, dragStart);
+                    const matched = checkSelection(line);
+                    if (!matched) {
+                        // Move anchor to newly tapped letter for smooth UX
+                        tapAnchor = dragStart;
+                        statusTextEl.textContent = `Selected "${grid[tapAnchor.r][tapAnchor.c]}" — tap the end letter of a word`;
+                    }
+                }
+                currentSelection = [];
+                dragStart = null;
+                applyCellHighlights();
+            }
+        });
+
+        /**
+         * Hint Button: Highlights the first letter of an unfound word with a golden pulse
+         */
+        hintBtn.addEventListener('click', () => {
+            const unfound = placedWords.filter(w => !w.found);
+            if (unfound.length === 0) return;
+
+            const targetWord = unfound[Math.floor(Math.random() * unfound.length)];
+            const firstCell = targetWord.cells[0];
+            const cellEl = gridEl.querySelector(`.letter-cell[data-r="${firstCell.r}"][data-c="${firstCell.c}"]`);
+
+            if (cellEl) {
+                cellEl.classList.remove('cell-hint');
+                void cellEl.offsetWidth; // Trigger reflow to restart animation
+                cellEl.classList.add('cell-hint');
+                playChime('tick');
+                statusTextEl.innerHTML = `Hint: Look for <span class="font-bold text-gold-600">${targetWord.emoji} ${targetWord.word}</span> starting at the glowing letter!`;
+            }
+        });
+
+        /**
+         * New Puzzle & Play Again Buttons
+         */
+        newPuzzleBtn.addEventListener('click', () => {
+            playChime('tick');
+            generatePuzzle();
+        });
+
+        playAgainBtn.addEventListener('click', () => {
+            playChime('tick');
+            generatePuzzle();
+        });
+
+        /**
+         * Sound Toggle Button
+         */
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔔' : '🔕';
+            document.getElementById('sound-label').textContent = soundEnabled ? 'Chimes On' : 'Muted';
+            if (soundEnabled) playChime('tick');
+        });
+
+        /**
+         * Ambient Falling Snow Canvas Animation
+         */
+        (function initSnowfall() {
+            const canvas = document.getElementById('snow-canvas');
+            const ctx = canvas.getContext('2d');
+            let width, height, flakes;
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            }
+
+            function createFlakes() {
+                const count = Math.min(75, Math.floor((width * height) / 14000));
+                flakes = Array.from({ length: count }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 2.6 + 1,
+                    speedY: Math.random() * 0.75 + 0.35,
+                    drift: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.55 + 0.2
+                }));
+            }
+
+            function animateSnow() {
+                ctx.clearRect(0, 0, width, height);
+                for (const f of flakes) {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(253, 251, 247, ${f.opacity})`;
+                    ctx.fill();
+
+                    f.y += f.speedY;
+                    f.x += f.drift + Math.sin(f.y * 0.015) * 0.25;
+
+                    if (f.y > height + 5) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width + 5) f.x = -5;
+                    if (f.x < -5) f.x = width + 5;
+                }
+                requestAnimationFrame(animateSnow);
+            }
+
+            window.addEventListener('resize', () => {
+                resize();
+                createFlakes();
+            });
+
+            resize();
+            createFlakes();
+            animateSnow();
+        })();
+
+        /**
+         * Celebratory Festive Confetti Burst on Puzzle Completion
+         */
+        function triggerConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#B91C1C', '#1B4332', '#FBBF24', '#FDFBF7', '#DC2626', '#15803D'];
+            const pieces = Array.from({ length: 110 }, () => ({
+                x: canvas.width / 2 + (Math.random() - 0.5) * 180,
+                y: canvas.height * 0.45,
+                vx: (Math.random() - 0.5) * 14,
+                vy: (Math.random() - 0.85) * 14,
+                size: Math.random() * 7 + 4,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                rotation: Math.random() * 360,
+                rotSpeed: (Math.random() - 0.5) * 12,
+                gravity: 0.32,
+                opacity: 1
+            }));
+
+            let frame = 0;
+            function renderConfetti() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let active = false;
+
+                for (const p of pieces) {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.vx *= 0.985;
+                    p.rotation += p.rotSpeed;
+                    if (frame > 70) p.opacity -= 0.018;
+
+                    if (p.opacity > 0 && p.y < canvas.height + 20) {
+                        active = true;
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate((p.rotation * Math.PI) / 180);
+                        ctx.globalAlpha = Math.max(0, p.opacity);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                        ctx.restore();
+                    }
+                }
+
+                frame++;
+                if (active) {
+                    requestAnimationFrame(renderConfetti);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            renderConfetti();
+        }
+
+        // Initialize first puzzle on load
+        window.addEventListener('DOMContentLoaded', generatePuzzle);
+    </script>
+</body>
+</html>
